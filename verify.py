@@ -57,16 +57,22 @@ def utc(value):
     return datetime.fromisoformat(value.replace("Z","+00:00")).astimezone(timezone.utc)
 
 
-if __name__ == "__main__":
-    meta = json.loads(get("summary.json"))
-    data = get("export.jsonl")
-    print("Verified", verify(meta, data), "reported generation time", meta["generatedAt"])
+def settled_rows(meta, data):
     rows = [json.loads(line) for line in data.splitlines()]
-    if not rows or any(not r["ticker"].startswith("KXBTC15M-") for r in rows):
+    rows = [r for r in rows if r["hit"] is not None]
+    if meta["series"] != "KXBTC15M" or not rows or any(not (r["ticker"] or "").startswith("KXBTC15M-") for r in rows):
         raise ValueError("Unexpected series or empty file")
     rows = [r for r in rows if r["side"] in ("UP","DOWN") and type(r["hit"]) is bool
             and utc(r["locked_at"]) <= utc(meta["generatedAt"])]
     rows.sort(key=lambda r: (utc(r["locked_at"]),r["round_id"]))
+    return rows
+
+
+if __name__ == "__main__":
+    meta = json.loads(get("summary.json"))
+    data = get("export.jsonl")
+    print("Verified", verify(meta, data), "reported generation time", meta["generatedAt"])
+    rows = settled_rows(meta, data)
     print("All",report(rows))
     print("Graded subset", report([r for r in rows if r["won"] is not None]))
     print("Practice subset", report([r for r in rows if r["practice"]]))

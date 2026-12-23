@@ -30,3 +30,15 @@ class Test(unittest.TestCase):
             meta["digestSha256"] = hashlib.sha256(b"bad").hexdigest()
             with self.assertRaises(InvalidSignature):
                 verify.verify(meta,b"bad")
+
+class RowTest(unittest.TestCase):
+    def test_pending_and_mismatched_series(self):
+        import json
+        meta = dict(series="KXBTC15M", generatedAt="2026-12-22T12:00:00Z")
+        row = dict(ticker="KXBTC15M-EXAMPLE", side="UP", hit=True,
+                   locked_at=meta["generatedAt"], round_id=1)
+        data = json.dumps(row) + "\n" + json.dumps(dict(ticker=None, hit=None))
+        self.assertEqual(verify.settled_rows(meta, data), [row])
+        for ticker in [None, "OTHER"]:
+            with self.assertRaises(ValueError):
+                verify.settled_rows(meta, json.dumps(dict(row, ticker=ticker)))
